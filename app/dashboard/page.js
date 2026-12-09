@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
 import { entetesAuth } from '../../lib/entetes-auth'
-import { LayoutDashboard, ChartNoAxesColumn, History, CircleUserRound, BadgeCheck, LogOut, Stethoscope, CircleX, CreditCard, Lightbulb, MessageCircle, CircleHelp, Flame, TrendingUp, TrendingDown, Footprints, CalendarCheck, Dumbbell, Medal, BookOpen, GraduationCap, Star, Puzzle, Trophy, Lock, Check } from 'lucide-react'
+import { LayoutDashboard, ChartNoAxesColumn, History, CircleUserRound, BadgeCheck, LogOut, Stethoscope, CircleX, CreditCard, Lightbulb, MessageCircle, CircleHelp, Flame, TrendingUp, TrendingDown, Footprints, CalendarCheck, Dumbbell, Medal, BookOpen, GraduationCap, Star, Puzzle, Trophy, Lock, Check, Angry, Frown, Meh, Smile, Laugh, Bug } from 'lucide-react'
 
 
 const menuItems = [
@@ -29,6 +29,69 @@ const TIPS = [
   'Oral : entraînez-vous à présenter votre parcours sans notes.',
   'Faites un examen blanc par semaine pour vous habituer au chrono.'
 ]
+
+// Pop-up « Aidez-nous à améliorer Prépa FPC » : posée une fois par campagne à chaque compte.
+// Changer CAMPAGNE_RETOUR repose la question à tout le monde, y compris à ceux qui ont déjà répondu.
+const CAMPAGNE_RETOUR = '2026-12'
+// Une couleur par réponse, du rouge (mauvais) au vert (très bien) : icône toujours colorée, cadre et fond une fois choisie.
+// Classes écrites en entier pour que Tailwind les génère.
+const RETOUR_TEINTES = {
+  rouge: { icone: 'text-red-500', actif: 'border-red-500 bg-red-50 text-red-700', survol: 'hover:border-red-300 hover:bg-red-50/50' },
+  orange: { icone: 'text-orange-500', actif: 'border-orange-500 bg-orange-50 text-orange-700', survol: 'hover:border-orange-300 hover:bg-orange-50/50' },
+  ambre: { icone: 'text-amber-500', actif: 'border-amber-500 bg-amber-50 text-amber-700', survol: 'hover:border-amber-300 hover:bg-amber-50/50' },
+  lime: { icone: 'text-lime-600', actif: 'border-lime-500 bg-lime-50 text-lime-700', survol: 'hover:border-lime-300 hover:bg-lime-50/50' },
+  vert: { icone: 'text-emerald-500', actif: 'border-emerald-500 bg-emerald-50 text-emerald-700', survol: 'hover:border-emerald-300 hover:bg-emerald-50/50' }
+}
+const classeChoixRetour = (actif, teinte) => actif ? RETOUR_TEINTES[teinte].actif : `border-slate-200 text-slate-600 ${RETOUR_TEINTES[teinte].survol}`
+const RETOUR_NOTES = [
+  { v: 1, label: 'Décevante', icon: Angry, teinte: 'rouge' },
+  { v: 2, label: 'Moyenne', icon: Frown, teinte: 'orange' },
+  { v: 3, label: 'Correcte', icon: Meh, teinte: 'ambre' },
+  { v: 4, label: 'Bien', icon: Smile, teinte: 'lime' },
+  { v: 5, label: 'Excellente', icon: Laugh, teinte: 'vert' }
+]
+const RETOUR_NIVEAUX = [
+  { v: 'facile', label: 'Trop faciles', icone: TrendingDown, teinte: 'ambre' },
+  { v: 'adapte', label: 'Adaptés', icone: Check, teinte: 'vert' },
+  { v: 'difficile', label: 'Trop difficiles', icone: TrendingUp, teinte: 'rouge' }
+]
+const RETOUR_BUGS = [
+  { v: 'non', label: 'Non, tout marche', icones: [Check], teinte: 'vert' },
+  { v: 'quelques', label: 'Quelques bugs', icones: [Bug], teinte: 'orange' },
+  { v: 'beaucoup', label: 'Beaucoup de bugs', icones: [Bug, Bug], teinte: 'rouge' }
+]
+// Règles d'affichage : tout de suite pour les comptes créés avant le lancement de la campagne, après 5 jours
+// d'inscription pour les suivants ; après un refus (« Plus tard », croix, clic à côté), reproposée 3 jours après
+// le 1er refus, 7 jours après le 2e, plus jamais après le 3e ; plus jamais une fois répondu.
+const RETOUR_LANCEMENT = new Date('2026-12-10T00:00:00+01:00')
+const RETOUR_ANCIENNETE_JOURS = 5
+const RETOUR_PAUSES_JOURS = [3, 7]
+const JOUR_MS = 86400000
+// Suivi { fois: nombre de refus, plusTard: date du dernier refus, envoye } gardé sur le compte (user_metadata.retour_suivi,
+// pour valoir sur tous les appareils) et dans ce navigateur (au cas où l'écriture sur le compte échoue)
+const cleRetour = userId => `retour_${CAMPAGNE_RETOUR}_${userId}`
+function lireRetourLocal(userId) { try { return JSON.parse(localStorage.getItem(cleRetour(userId)) || 'null') || {} } catch { return {} } }
+function suiviRetour(u) {
+  const local = lireRetourLocal(u.id)
+  const compte = u.user_metadata?.retour_suivi?.campagne === CAMPAGNE_RETOUR ? u.user_metadata.retour_suivi : {}
+  return {
+    envoye: !!(local.envoye || compte.envoye),
+    fois: Math.max(local.fois || 0, compte.fois || 0),
+    plusTard: Math.max(local.plusTard || 0, compte.plusTard || 0)
+  }
+}
+function enregistrerSuiviRetour(userId, suivi) {
+  const valeur = { campagne: CAMPAGNE_RETOUR, ...suivi }
+  try { localStorage.setItem(cleRetour(userId), JSON.stringify(valeur)) } catch {}
+  supabase.auth.updateUser({ data: { retour_suivi: valeur } }).catch(() => {})
+}
+function proposerRetour(u) {
+  const inscription = new Date(u.created_at)
+  if (inscription >= RETOUR_LANCEMENT && Date.now() - inscription.getTime() < RETOUR_ANCIENNETE_JOURS * JOUR_MS) return false
+  const { envoye, fois, plusTard } = suiviRetour(u)
+  if (envoye || fois > RETOUR_PAUSES_JOURS.length) return false
+  return fois === 0 || Date.now() - plusTard >= RETOUR_PAUSES_JOURS[fois - 1] * JOUR_MS
+}
 
 // Clé de jour locale AAAA-MM-JJ (avec zéros, pour comparer les jours sans ambiguïté)
 const cleJour = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -120,6 +183,15 @@ function DashboardContent() {
   const [supportFile, setSupportFile] = useState(null)
   const [supportSending, setSupportSending] = useState(false)
   const [supportSent, setSupportSent] = useState(false)
+  const [showRetour, setShowRetour] = useState(false)
+  const [retourNote, setRetourNote] = useState(0)
+  const [retourNiveau, setRetourNiveau] = useState(null)
+  const [retourBug, setRetourBug] = useState(null)
+  const [retourBugTexte, setRetourBugTexte] = useState('')
+  const [retourIdee, setRetourIdee] = useState('')
+  const [retourEnvoi, setRetourEnvoi] = useState(false)
+  const [retourEnvoye, setRetourEnvoye] = useState(false)
+  const [retourErreur, setRetourErreur] = useState('')
 
   const [newLastName, setNewLastName] = useState('')
   const [newFirstName, setNewFirstName] = useState('')
@@ -167,10 +239,22 @@ function DashboardContent() {
       setTrialDays(trial)
       setLoading(false)
       // Phrase d'accueil décidée une seule fois par chargement (le ref évite le double appel du mode strict en dev)
-      histPromise.then(data => {
+      histPromise.then(async data => {
         if (phraseDecidedRef.current) return
         phraseDecidedRef.current = true
         setPhrase(phraseDuJour(phraseAccueil(data, { isPremium: hasSub, trialDays: trial })))
+        // Pop-up de retour (règles près de CAMPAGNE_RETOUR), jamais par-dessus la pop-up de paiement ni à
+        // l'ouverture d'un autre onglet que l'accueil. ?retour=1 l'affiche dans tous les cas (test, lien dans un e-mail).
+        const forcer = searchParams.get('retour') === '1'
+        if (forcer) window.history.replaceState({}, '', '/dashboard')
+        const tab = searchParams.get('tab')
+        let proposer = forcer || ((!tab || tab === 'dashboard') && searchParams.get('success') !== 'true' && proposerRetour(session.user))
+        // Confirmation avec le compte à jour : un refus ou une réponse faits sur un autre appareil comptent aussi
+        if (proposer && !forcer) {
+          const { data: frais } = await supabase.auth.getUser().catch(() => ({ data: null }))
+          if (frais?.user) proposer = proposerRetour(frais.user)
+        }
+        if (proposer) setTimeout(() => setShowRetour(true), forcer ? 600 : 2500)
       })
       // Afficher la pop-up de succès après paiement
       if (searchParams.get('success') === 'true') {
@@ -244,6 +328,35 @@ function DashboardContent() {
     const id = setTimeout(() => setTipTick(x => x + 1), 10000)
     return () => clearTimeout(id)
   }, [phrase, tipTick, tipStart])
+
+  // Fermer sans avoir envoyé = un refus de plus (voir les règles près de CAMPAGNE_RETOUR)
+  function fermerRetour() {
+    setShowRetour(false)
+    if (retourEnvoye || !user) return
+    const suivi = suiviRetour(user)
+    enregistrerSuiviRetour(user.id, { ...suivi, fois: suivi.fois + 1, plusTard: Date.now() })
+  }
+
+  // Le retour part par e-mail vers support@prepa-fpc.fr (route /api/retour) ; la réponse est notée sur le
+  // compte pour ne plus jamais reposer la question, sur aucun appareil
+  async function envoyerRetour() {
+    setRetourEnvoi(true)
+    setRetourErreur('')
+    try {
+      const res = await fetch('/api/retour', {
+        method: 'POST',
+        headers: await entetesAuth({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ note: retourNote || null, niveau: retourNiveau, bug: retourBug, bugTexte: retourBug === 'quelques' || retourBug === 'beaucoup' ? retourBugTexte : '', idee: retourIdee })
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.error || 'L\'envoi a échoué. Réessayez dans quelques instants.')
+      setRetourEnvoye(true)
+      enregistrerSuiviRetour(user.id, { ...suiviRetour(user), envoye: true })
+    } catch (e) {
+      setRetourErreur(e.message || 'L\'envoi a échoué. Réessayez dans quelques instants.')
+    }
+    setRetourEnvoi(false)
+  }
 
   async function handleLogout() {
     await supabase.auth.signOut()
@@ -612,6 +725,116 @@ function DashboardContent() {
                           </>
                         )}
                       </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ===== POPUP RETOUR PLATEFORME ===== */}
+          {showRetour && (
+            <div className="retour-fond fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={fermerRetour}>
+              <style>{`
+                @keyframes retour-fond { from { opacity: 0 } to { opacity: 1 } }
+                @keyframes retour-carte { from { opacity: 0; transform: translateY(16px) scale(.97) } to { opacity: 1; transform: none } }
+                .retour-fond { animation: retour-fond .25s ease-out }
+                .retour-carte { animation: retour-carte .35s cubic-bezier(.2,.8,.2,1) }
+                @media (prefers-reduced-motion: reduce) { .retour-fond, .retour-carte { animation: none } }
+              `}</style>
+              <div role="dialog" aria-modal="true" aria-labelledby="retour-titre" className="retour-carte bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                {retourEnvoye ? (
+                  <div className="p-8 text-center">
+                    <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-5">
+                      <Check size={32} strokeWidth={2.5} />
+                    </div>
+                    <h2 id="retour-titre" className="text-2xl font-black text-slate-900 mb-2">Merci {firstName} !</h2>
+                    <p className="text-slate-500 font-medium mb-2">Votre retour est bien arrivé. Chaque message est lu et nous aide à améliorer Prépa FPC pour tous les candidats.</p>
+                    {(retourBug === 'quelques' || retourBug === 'beaucoup') && <p className="text-slate-500 font-medium text-sm">Nous regardons les bugs signalés au plus vite.</p>}
+                    <button onClick={fermerRetour} className="mt-6 bg-slate-900 hover:bg-black text-white font-bold px-8 py-3 rounded-xl transition cursor-pointer shadow-lg">Fermer</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="bg-slate-900 px-6 py-5 relative shrink-0">
+                      <button onClick={fermerRetour} aria-label="Fermer" className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/15 text-white transition cursor-pointer">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                      </button>
+                      <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-red-600 text-white px-2 py-0.5 rounded-md mb-2">2 minutes</span>
+                      <h2 id="retour-titre" className="text-lg font-black text-white pr-8">{firstName}, aidez-nous à améliorer Prépa FPC</h2>
+                      <p className="text-slate-400 text-sm font-medium mt-1">Un bug, une idée, un exercice qui manque : chaque réponse est lue.</p>
+                    </div>
+                    <div className="p-6 overflow-y-auto">
+                      <p className="text-sm font-bold text-slate-700 mb-3">1. Comment trouvez-vous la plateforme ?</p>
+                      <div className="grid grid-cols-5 gap-2 mb-6">
+                        {RETOUR_NOTES.map(n => (
+                          <button key={n.v} type="button" aria-pressed={retourNote === n.v} onClick={() => setRetourNote(x => x === n.v ? 0 : n.v)} className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition cursor-pointer group ${classeChoixRetour(retourNote === n.v, n.teinte)}`}>
+                            <n.icon size={26} strokeWidth={1.8} className={`transition-transform duration-200 group-hover:scale-110 ${RETOUR_TEINTES[n.teinte].icone}`} />
+                            <span className="text-[11px] font-bold">{n.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <p className="text-sm font-bold text-slate-700 mb-3">2. Comment trouvez-vous le niveau des exercices ?</p>
+                      <div className="grid grid-cols-3 gap-2 mb-6">
+                        {RETOUR_NIVEAUX.map(o => (
+                          <button key={o.v} type="button" aria-pressed={retourNiveau === o.v} onClick={() => setRetourNiveau(x => x === o.v ? null : o.v)} className={`px-2 py-3 rounded-xl border-2 text-[13px] leading-tight font-bold transition cursor-pointer flex flex-col items-center justify-center gap-1.5 text-center ${classeChoixRetour(retourNiveau === o.v, o.teinte)}`}>
+                            <o.icone size={17} strokeWidth={2.2} className={RETOUR_TEINTES[o.teinte].icone} />
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <p className="text-sm font-bold text-slate-700 mb-3">3. Avez-vous rencontré des bugs ?</p>
+                      <div className="grid grid-cols-3 gap-2 mb-3">
+                        {RETOUR_BUGS.map(o => (
+                          <button key={o.v} type="button" aria-pressed={retourBug === o.v} onClick={() => setRetourBug(x => x === o.v ? null : o.v)} className={`px-2 py-3 rounded-xl border-2 text-[13px] leading-tight font-bold transition cursor-pointer flex flex-col items-center justify-center gap-1.5 text-center ${classeChoixRetour(retourBug === o.v, o.teinte)}`}>
+                            <span className={`flex -space-x-1 ${RETOUR_TEINTES[o.teinte].icone}`}>{o.icones.map((Icone, i) => <Icone key={i} size={17} strokeWidth={2.2} />)}</span>
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+                      {(retourBug === 'quelques' || retourBug === 'beaucoup') && (
+                        <textarea
+                          autoFocus
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-800 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition h-24"
+                          placeholder={retourBug === 'beaucoup' ? 'Sur quelles pages ? Que se passe-t-il ? Décrivez ceux qui vous gênent le plus.' : 'Sur quelle page ? Que s\'est-il passé ? Ex. : en examen blanc, la correction ne s\'affiche pas après validation.'}
+                          value={retourBugTexte}
+                          onChange={e => setRetourBugTexte(e.target.value)}
+                          maxLength={3000}
+                        />
+                      )}
+
+                      <p className="text-sm font-bold text-slate-700 mb-2 mt-5">4. Que pourrions-nous améliorer ou ajouter ?</p>
+                      <textarea
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-800 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition h-24"
+                        placeholder="Un exercice qui manque, une correction pas claire, une fonctionnalité qui vous aiderait…"
+                        value={retourIdee}
+                        onChange={e => setRetourIdee(e.target.value)}
+                        maxLength={3000}
+                      />
+
+                      {retourErreur && <p className="mt-3 text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">{retourErreur}</p>}
+
+                      {(() => {
+                        const rempli = !!(retourNote || retourNiveau || retourBug || retourBugTexte.trim() || retourIdee.trim())
+                        return (
+                          <button
+                            onClick={envoyerRetour}
+                            disabled={!rempli || retourEnvoi}
+                            className={`w-full mt-4 font-bold text-sm px-6 py-3 rounded-xl transition shadow-lg flex items-center justify-center gap-2 ${rempli ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'}`}
+                          >
+                            {retourEnvoi ? (
+                              <div className="animate-spin w-5 h-5 border-2 border-white/30 border-t-white rounded-full"></div>
+                            ) : (
+                              <>
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                                Envoyer mon retour
+                              </>
+                            )}
+                          </button>
+                        )
+                      })()}
+                      <button onClick={fermerRetour} className="w-full mt-2 py-2 text-slate-500 font-medium text-sm hover:text-slate-700 transition cursor-pointer">Plus tard</button>
                     </div>
                   </>
                 )}

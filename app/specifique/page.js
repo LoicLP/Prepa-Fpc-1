@@ -365,7 +365,7 @@ export default function SpecifiquePage() {
   const [isPremium, setIsPremium] = useState(false)
   const [showInfoPopup, setShowInfoPopup] = useState(false)
   const [dontShowAgain, setDontShowAgain] = useState(false)
-  const [step, setStep] = useState('choix') // null, choix, epreuve, correcting, resultat
+  const [step, setStep] = useState('choix') // null, choix, loading, epreuve (le résultat s'affiche en bas de l'épreuve)
   const [selectedFamille, setSelectedFamille] = useState(null)
   const [sujet, setSujet] = useState(null)
   const [error, setError] = useState('')
@@ -436,6 +436,7 @@ export default function SpecifiquePage() {
     setSujet({ questions: [] })
     setReponses({})
     setValidated({})
+    setCorrection(null)
 
     try {
       const res = await fetch('/api/specifique', {
@@ -498,7 +499,7 @@ export default function SpecifiquePage() {
     }, 450)
   }
 
-  async function handleSubmitAll() {
+  async function terminerSerie() {
     const totalQuestions = sujet.questions.length
     const correctCount = Object.values(validated).filter(v => v.correct).length
     setCorrection({ note: correctCount, noteMax: totalQuestions })
@@ -518,17 +519,18 @@ export default function SpecifiquePage() {
       nb_questions: totalQuestions,
       duration_minutes: null,
     })
-    setStep('resultat')
   }
 
-  // Fin de série automatique (comme le QCM de Prépa POLICE) : dès que toutes les questions sont
-  // corrigées, un court délai laisse lire la dernière correction, puis l'écran de résultat s'affiche
+  // Fin de série automatique : dès que toutes les questions sont corrigées, la série est enregistrée et le
+  // score s'affiche dans une carte sous la dernière question, sans quitter l'épreuve. Avant, un écran de
+  // résultat remplaçait tout 1,5 s après la dernière réponse : la dernière correction n'avait pas le temps
+  // d'être lue et on ne pouvait plus y revenir.
   useEffect(() => {
     const total = sujet?.questions?.length || 0
-    if (step !== 'epreuve' || total === 0 || Object.keys(validated).length < total) return
-    const t = setTimeout(handleSubmitAll, 1500)
+    if (step !== 'epreuve' || total === 0 || correction || Object.keys(validated).length < total) return
+    const t = setTimeout(terminerSerie, 600)
     return () => clearTimeout(t)
-  }, [validated, step, sujet])
+  }, [validated, step, sujet, correction])
 
   function restart() {
     setStep('choix'); setSujet(null); setReponses({}); setValidated({}); setError(''); setLoadingFamille(null); setSelectedFamille(null); setCorrection(null)
@@ -965,41 +967,36 @@ export default function SpecifiquePage() {
                 )
               })}
             </div>
+
+            {/* Fin de série : le score apparaît sous la dernière question, les corrections restent au-dessus */}
+            {correction && (
+              <div className="serie-fin mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center">
+                <style>{`
+                  @keyframes serie-fin { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+                  .serie-fin { animation: serie-fin .4s ease-out }
+                  @media (prefers-reduced-motion: reduce) { .serie-fin { animation: none } }
+                `}</style>
+                <p className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">Série terminée</p>
+                <span className={`${c.badge} px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide uppercase`}>{selectedFamille.titre}</span>
+                <div className="flex justify-center items-center my-4">
+                  <span className={`text-5xl sm:text-6xl font-black ${c.text} tracking-tighter`}>{correction.note}</span>
+                  <span className="text-5xl sm:text-6xl font-black text-slate-900 tracking-tighter">/{correction.noteMax}</span>
+                </div>
+                <p className="text-slate-400 text-sm font-bold mb-6">Ne compte pas dans la moyenne. Toutes les corrections restent affichées au-dessus.</p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button onClick={retryFamille} className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 px-5 rounded-xl transition text-sm flex items-center gap-2 cursor-pointer">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                    Recommencer
+                  </button>
+                  <a href="/dashboard" className={`bg-gradient-to-r ${c.gradient} text-white font-bold py-3 px-5 rounded-xl transition shadow-lg text-sm flex items-center gap-2`}>
+                    Tableau de bord
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
 
-        </div>
-      )}
-
-      {/* ===== RÉSULTATS ===== */}
-      {step === 'resultat' && correction && selectedFamille && (
-        <div className={`fixed inset-0 z-40 lg:pl-[102px] flex flex-col pt-14 lg:pt-0 ${c.wrapper}`}>
-          <div className="flex items-center justify-between gap-3 p-4 pt-4 sm:pt-8 shrink-0">
-            <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-slate-800 tracking-tight text-center sm:text-left flex-1" style={{fontFamily: "'Nunito', sans-serif"}}>Entraînement spécifique <span className={c.text}>— {selectedFamille.titre}</span></h1>
-            <a href="/dashboard" className="hidden sm:flex bg-slate-900 hover:bg-black text-white font-bold text-sm px-5 py-2.5 rounded-xl transition items-center gap-2 shadow-lg shrink-0">
-              Quitter l&apos;exercice
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-            </a>
-          </div>
-          <div className="flex-1 flex items-start sm:items-center justify-center px-2 sm:px-4 pb-4 sm:pb-8">
-          <div className="bg-white rounded-2xl shadow-lg border border-slate-100 p-6 sm:p-12 max-w-md w-full text-center">
-            <span className={`${c.badge} px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide uppercase`}>{selectedFamille.titre}</span>
-            <div className="flex justify-center items-center my-5">
-              <span className={`text-5xl sm:text-7xl font-black ${c.text} tracking-tighter`}>{correction.note}</span>
-              <span className="text-5xl sm:text-7xl font-black text-slate-900 tracking-tighter">/{correction.noteMax}</span>
-            </div>
-            <p className="text-slate-400 text-sm font-bold mb-8">Ne compte pas dans la moyenne</p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button onClick={retryFamille} className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 px-5 rounded-xl transition text-sm flex items-center gap-2 cursor-pointer">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                Recommencer
-              </button>
-              <a href="/dashboard" className={`bg-gradient-to-r ${c.gradient} text-white font-bold py-3 px-5 rounded-xl transition shadow-lg text-sm flex items-center gap-2`}>
-                Dashboard
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
-              </a>
-            </div>
-          </div>
-          </div>
         </div>
       )}
 

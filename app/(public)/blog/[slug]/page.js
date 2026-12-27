@@ -31,7 +31,7 @@ export default function ArticlePage() {
         if (!error && data) {
           setArticle(data)
           // Incrémenter le compteur de vues
-          supabase.from('articles').update({ views: (data.views || 0) + 1 }).eq('id', data.id).then(() => {})
+          supabase.rpc('compter_vue_article', { p_slug: params.slug }).then(() => {})
         }
         setLoading(false)
       })
@@ -44,7 +44,7 @@ export default function ArticlePage() {
     setVote(type)
     localStorage.setItem(`vote-${params.slug}`, type)
     const field = type === 'like' ? 'likes' : 'dislikes'
-    await supabase.from('articles').update({ [field]: (article[field] || 0) + 1 }).eq('id', article.id)
+    await supabase.rpc('voter_article', { p_slug: params.slug, p_vote: type })
     setArticle(prev => ({ ...prev, [field]: (prev[field] || 0) + 1 }))
   }
 

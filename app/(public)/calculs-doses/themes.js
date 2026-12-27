@@ -6,3 +6,17 @@ export const THEMES = [
   { slug: 'conversions-unites', court: 'Conversions', titre: 'Conversions de masse', h1avant: 'Convertissez ', h1marque: 'g, mg et µg (mcg)', couleur: '#ca8a04', marqueur: '#eab308', clair: 'rgba(234,179,8,0.08)', grad: 'linear-gradient(145deg, #eab308, #ca8a04)' },
   { slug: 'concentration-pourcentage', court: 'Concentration %', titre: 'Concentration en %', h1avant: 'Maîtrisez les ', h1marque: 'concentrations en %', couleur: '#7c3aed', marqueur: '#8b5cf6', clair: 'rgba(139,92,246,0.06)', grad: 'linear-gradient(145deg, #8b5cf6, #7c3aed)' },
 ]
+
+// Métadonnées d'une fiche : chaque fiche est sa propre adresse de référence.
+// Sans cela, elle hérite de celle de l'accueil et Google ne l'indexe pas.
+export function metadataFiche({ slug, title, description }) {
+  const url = `https://www.prepa-fpc.fr/calculs-doses/${slug}`
+  const images = ['/og-image.png']
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'article', locale: 'fr_FR', siteName: 'Prépa FPC', url, title, description, images },
+    twitter: { card: 'summary_large_image', title, description, images },
+  }
+}

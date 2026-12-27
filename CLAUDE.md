@@ -35,7 +35,8 @@ All pages are client components (`'use client'`) using plain `.js` files in the 
 - `app/oral/page.js` — Oral exam prep: uploads CV PDF, sends to Gemini API, generates personalized interview questions
 - `app/api/oral/route.js` — API route that receives PDF, sends to Gemini 2.5 Flash, returns JSON array of 10 interview questions
 - `app/admin/page.js` — Admin panel for blog article CRUD (restricted to a hardcoded admin email)
-- `app/blog/page.js` and `app/blog/[slug]/page.js` — Blog with articles stored in Supabase `articles` table
+- `app/(public)/blog/page.js` and `app/(public)/blog/[slug]/page.js` — Blog with articles stored in Supabase `articles` table. Server components (contrairement au reste du site) : le texte doit être dans le HTML envoyé, pour Google et les IA. Les parties liées au visiteur (vues, votes, pagination) sont dans `[slug]/interactions.js` et `liste.js`.
+- `lib/articles.js` — Lecture des articles côté serveur, sans cache (blog et `app/sitemap.js`)
 - `app/auth/page.js` — Auth page (login/signup)
 - `app/login/page.js` and `app/signup/page.js` — Redirect to `/auth`
 - `app/calculs-doses/page.js` — Dose calculation formulas reference page

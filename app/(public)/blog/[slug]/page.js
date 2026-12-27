@@ -1,7 +1,6 @@
-'use client'
-import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
-import { supabase } from '../../../../lib/supabase'
+import { notFound } from 'next/navigation'
+import { lireArticle, contenuArticle } from '../../../../lib/articles'
+import { CompteurVue, Votes, AppelInscription } from './interactions'
 
 const colorMap = {
   blue: { bg: 'from-blue-50 to-indigo-50', text: 'text-blue-600', pill: 'bg-blue-600/10', icon: 'text-blue-200' },
@@ -12,68 +11,10 @@ const colorMap = {
   red: { bg: 'from-red-50 to-rose-50', text: 'text-red-600', pill: 'bg-red-600/10', icon: 'text-red-200' }
 }
 
-export default function ArticlePage() {
-  const params = useParams()
-  const [article, setArticle] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState(null)
-  const [vote, setVote] = useState(null)
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setUser(session?.user || null))
-    supabase
-      .from('articles')
-      .select('*')
-      .eq('slug', params.slug)
-      .eq('published', true)
-      .single()
-      .then(({ data, error }) => {
-        if (!error && data) {
-          setArticle(data)
-          // Incrémenter le compteur de vues
-          supabase.rpc('compter_vue_article', { p_slug: params.slug }).then(() => {})
-        }
-        setLoading(false)
-      })
-    const saved = localStorage.getItem(`vote-${params.slug}`)
-    if (saved) setVote(saved)
-  }, [])
-
-  async function handleVote(type) {
-    if (vote) return
-    setVote(type)
-    localStorage.setItem(`vote-${params.slug}`, type)
-    const field = type === 'like' ? 'likes' : 'dislikes'
-    await supabase.rpc('voter_article', { p_slug: params.slug, p_vote: type })
-    setArticle(prev => ({ ...prev, [field]: (prev[field] || 0) + 1 }))
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full"></div>
-      </div>
-    )
-  }
-
-  if (!article) {
-    return (
-      <section className="min-h-screen flex items-center justify-center px-5 pt-[96px] pb-16">
-        <div className="text-center max-w-lg">
-          <p className="text-[7rem] sm:text-[9rem] font-extrabold tracking-[-0.05em] leading-none mb-4 select-none">4<span className="text-red-600">0</span>4</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-3">Article introuvable</h1>
-          <p className="text-black/50 font-medium mb-9">Cet article n&apos;existe pas ou a été supprimé.</p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a href="/blog" className="inline-flex items-center gap-2 bg-[#0d0d0d] hover:bg-black/85 text-white font-bold px-6 py-3.5 rounded-full transition">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m7-7-7 7 7 7"/></svg>
-              Retour au blog
-            </a>
-            <a href="/" className="inline-flex items-center font-bold px-6 py-3.5 rounded-full ring-1 ring-black/10 hover:bg-black/5 transition">Accueil</a>
-          </div>
-        </div>
-      </section>
-    )
-  }
+export default async function ArticlePage({ params }) {
+  const { slug } = await params
+  const article = await lireArticle(slug)
+  if (!article) notFound()
 
   const colors = colorMap[article.category_color] || colorMap.blue
 
@@ -86,13 +27,14 @@ export default function ArticlePage() {
     dateModified: article.date,
     author: { '@type': 'Organization', name: 'Prépa FPC', url: 'https://www.prepa-fpc.fr' },
     publisher: { '@type': 'Organization', name: 'Prépa FPC', url: 'https://www.prepa-fpc.fr' },
-    mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.prepa-fpc.fr/blog/${params.slug}` },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.prepa-fpc.fr/blog/${article.slug}` },
     ...(article.image_url && { image: article.image_url }),
   }
 
   return (
     <article className="max-w-3xl mx-auto px-5 sm:px-6 pt-[110px] md:pt-[140px] pb-16 sm:pb-24">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <CompteurVue slug={article.slug} />
       <a href="/blog" className="inline-flex items-center gap-2 text-sm font-bold text-black/45 hover:text-red-600 transition mb-9">
         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m7-7-7 7 7 7"/></svg> Retour au blog
       </a>
@@ -103,7 +45,7 @@ export default function ArticlePage() {
         <div className="flex flex-wrap items-center gap-4 text-sm text-black/45 font-semibold">
           <span className="flex items-center gap-1.5">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            {new Date(article.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {new Date(article.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
           </span>
           <span className="flex items-center gap-1.5">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -135,32 +77,10 @@ export default function ArticlePage() {
         [&_mark]:bg-red-100 [&_mark]:text-inherit [&_mark]:px-1 [&_mark]:py-0.5 [&_mark]:rounded
         [&_a]:text-red-600 [&_a]:font-bold [&_a]:underline [&_a]:decoration-red-200 [&_a]:underline-offset-2 hover:[&_a]:decoration-red-400 [&_a]:transition
         [&_strong]:text-black/80
-      `} dangerouslySetInnerHTML={{__html: article.content}}></div>
+      `} dangerouslySetInnerHTML={{__html: contenuArticle(article.content)}}></div>
 
-      {/* Utile ou pas ? */}
-      <div className="mt-12 flex items-start gap-3">
-        <button onClick={() => handleVote('like')} disabled={!!vote} className={`flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm transition cursor-pointer ${vote === 'like' ? 'bg-emerald-500/10 text-emerald-600 ring-2 ring-emerald-500/40' : vote ? 'bg-black/[0.03] text-black/20 ring-1 ring-black/[0.06]' : 'bg-white text-black/70 ring-1 ring-black/10 hover:bg-emerald-500/10 hover:text-emerald-600'}`}>
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
-        </button>
-        <button onClick={() => handleVote('dislike')} disabled={!!vote} className={`flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm transition cursor-pointer ${vote === 'dislike' ? 'bg-red-500/10 text-red-600 ring-2 ring-red-500/40' : vote ? 'bg-black/[0.03] text-black/20 ring-1 ring-black/[0.06]' : 'bg-white text-black/70 ring-1 ring-black/10 hover:bg-red-500/10 hover:text-red-600'}`}>
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"/><path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
-        </button>
-      </div>
-
-      {/* Appel à l'action */}
-      {!user && (
-        <div className="relative overflow-hidden mt-14 bg-[#0d0d0d] rounded-[28px] p-10 text-center">
-          <div aria-hidden="true" className="absolute -top-16 -right-16 w-64 h-48 bg-red-500/15 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="relative">
-            <h3 className="text-2xl font-extrabold tracking-tight text-white mb-3">Prêt à vous entraîner&nbsp;?</h3>
-            <p className="text-white/55 font-medium mb-7">Rejoignez Prépa FPC et commencez vos révisions dès maintenant.</p>
-            <a href="/auth?mode=signup" className="btn-shine inline-flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white font-bold px-8 py-4 rounded-full transition shadow-lg shadow-red-600/25 group">
-              Inscrivez-vous dès maintenant
-              <svg className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
-            </a>
-          </div>
-        </div>
-      )}
+      <Votes slug={article.slug} />
+      <AppelInscription />
     </article>
   )
 }

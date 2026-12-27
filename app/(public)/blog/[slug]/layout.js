@@ -1,19 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-)
+import { lireArticle } from '../../../../lib/articles'
 
 export async function generateMetadata({ params }) {
   const { slug } = await params
 
-  const { data: article } = await supabase
-    .from('articles')
-    .select('title, excerpt, date, category, image_url')
-    .eq('slug', slug)
-    .eq('published', true)
-    .single()
+  const article = await lireArticle(slug)
 
   if (!article) {
     return { title: 'Article introuvable' }

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { lireArticle, contenuArticle } from '../../../../lib/articles'
 import { CompteurVue, Votes, AppelInscription } from './interactions'
+import Couverture from '../couverture'
 
 const colorMap = {
   blue: { bg: 'from-blue-50 to-indigo-50', text: 'text-blue-600', pill: 'bg-blue-600/10', icon: 'text-blue-200' },
@@ -59,7 +60,7 @@ export default async function ArticlePage({ params }) {
       </div>
 
       {article.image_url ? (
-        <img src={article.image_url} alt={article.title} className="w-full h-64 sm:h-80 object-cover rounded-[28px] mb-12 ring-1 ring-black/[0.06]" />
+        <Couverture src={article.image_url} alt={article.title} width={768} height={320} sizes="(min-width: 768px) 720px, 100vw" preload className="w-full h-64 sm:h-80 object-cover rounded-[28px] mb-12 ring-1 ring-black/[0.06]" />
       ) : (
         <div className={`h-64 sm:h-80 bg-gradient-to-br ${colors.bg} rounded-[28px] flex items-center justify-center mb-12 ring-1 ring-black/[0.06]`}>
           <svg className={`w-20 h-20 ${colors.icon}`} fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>

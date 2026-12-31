@@ -2,6 +2,7 @@
 // Grille des articles avec pagination. Tous les articles sont dans la page
 // (ceux des autres pages sont masqués) pour que Google suive tous les liens.
 import { useState } from 'react'
+import Couverture from './couverture'
 
 const colorMap = {
   blue: { bg: 'from-blue-50 to-indigo-50', text: 'text-blue-600', pill: 'bg-blue-600/10', icon: 'text-blue-200' },
@@ -28,7 +29,7 @@ export default function ListeArticles({ articles }) {
             <a key={article.id} href={`/blog/${article.slug}`} className={`${visible ? 'flex' : 'hidden'} group bg-white rounded-[24px] ring-1 ring-black/[0.07] overflow-hidden flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)]`}>
               <div className={`h-44 relative flex items-center justify-center bg-gradient-to-br ${colors.bg} overflow-hidden`}>
                 {article.image_url ? (
-                  <img src={article.image_url} alt={article.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} width={400} height={200} />
+                  <Couverture src={article.image_url} alt={article.title} sizes="(min-width: 1024px) 384px, (min-width: 768px) 50vw, 100vw" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} width={400} height={200} />
                 ) : (
                   <svg className={`w-16 h-16 ${colors.icon}`} fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                 )}

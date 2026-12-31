@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Couvertures des articles (Supabase Storage). Chaque envoi crée un nouveau nom de fichier :
+  // on peut garder les versions réduites 31 jours et rester loin du quota de Vercel.
+  images: {
+    remotePatterns: [new URL("https://yznteuutupennrkseylv.supabase.co/storage/v1/object/public/articles-images/**")],
+    minimumCacheTTL: 2678400,
+  },
   async redirects() {
     return [
       // Redirige les URLs *.vercel.app vers le domaine principal

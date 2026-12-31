@@ -29,13 +29,15 @@ All pages are client components (`'use client'`) using plain `.js` files in the 
 
 - `lib/supabase.js` — Single Supabase client instance (uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
 - `lib/email.js` — Envoi des e-mails en SMTP (nodemailer) : `sendEmail` est le point d'entrée unique (formulaires contact, support et avis, relances d'essai de `app/api/emails/check`), `getTransporter()` renvoie `null` si le SMTP n'est pas configuré.
-- `app/page.js` — Landing page with inline interactive QCM demo, FAQ, eligibility section
+- `app/(public)/page.js` — Titre et description de l'accueil (server component) ; le contenu de la page est dans `app/(public)/accueil.js`
 - `app/qcm/page.js` — Main quiz engine with hardcoded question bank (20 questions covering dose calculations, percentages, cross-products, mental math, equations, conversions)
 - `app/dashboard/page.js` — Authenticated user dashboard with sidebar navigation (stats, history, profile, subscription tabs all in one file)
 - `app/oral/page.js` — Oral exam prep: uploads CV PDF, sends to Gemini API, generates personalized interview questions
 - `app/api/oral/route.js` — API route that receives PDF, sends to Gemini 2.5 Flash, returns JSON array of 10 interview questions
 - `app/admin/page.js` — Admin panel for blog article CRUD (restricted to a hardcoded admin email)
 - `app/(public)/blog/page.js` and `app/(public)/blog/[slug]/page.js` — Blog with articles stored in Supabase `articles` table. Server components (contrairement au reste du site) : le texte doit être dans le HTML envoyé, pour Google et les IA. Les parties liées au visiteur (vues, votes, pagination) sont dans `[slug]/interactions.js` et `liste.js`.
+- `app/(public)/blog/couverture.js` — Image de couverture d'un article via `next/image` (taille adaptée, WebP), avec repli sur le fichier d'origine
+- `vercel.json` — Fonctions exécutées à Francfort (`fra1`), à côté de la base Supabase
 - `lib/articles.js` — Lecture des articles côté serveur, sans cache (blog et `app/sitemap.js`)
 - `app/auth/page.js` — Auth page (login/signup)
 - `app/login/page.js` and `app/signup/page.js` — Redirect to `/auth`

@@ -162,7 +162,7 @@ function DemoOral() {
         </div>
         <div className="bg-black/[0.03] rounded-xl px-3 py-2.5">
           <p className="text-[9px] font-extrabold uppercase tracking-widest text-black/35">Projet</p>
-          <p className="text-[13px] font-bold truncate">IFSI 2026</p>
+          <p className="text-[13px] font-bold truncate">IFSI 2027</p>
         </div>
       </div>
 

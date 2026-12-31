@@ -406,7 +406,7 @@ function Footer() {
         </div>
       </div>
       <div className="max-w-6xl mx-auto px-4 mt-12 pt-8 border-t border-slate-800 text-center">
-        <p>&copy; 2026 Prépa FPC (prepa-fpc.fr). Tous droits réservés.</p>
+        <p>&copy; 2027 Prépa FPC (prepa-fpc.fr). Tous droits réservés.</p>
       </div>
     </footer>
   )

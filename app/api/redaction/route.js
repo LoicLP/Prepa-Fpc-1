@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { verifierAccesExercices } from '@/lib/acces'
-import { BASE_REDACTION, FORMAT_SORTIE_REDACTION, buildHistoryContextRedaction } from '@/lib/prompts/base-redaction'
+import { BASE_REDACTION, FORMAT_SORTIE_REDACTION } from '@/lib/prompts/base-redaction'
+import { THEMES_REDACTION, choisirTheme, consigneTheme, titresRedaction } from '@/lib/prompts/themes-redaction'
 import { SYSTEM_CLASSIQUE, PROMPT_CLASSIQUE } from '@/lib/prompts/format-classique'
 import { SYSTEM_MINI_TEXTE, PROMPT_MINI_TEXTE } from '@/lib/prompts/format-mini-texte'
 import { SYSTEM_DISSERTATIF, PROMPT_DISSERTATIF } from '@/lib/prompts/format-dissertatif'
@@ -35,15 +36,19 @@ export async function POST(request) {
     }
 
     const body = await request.json()
-    const { action, sujet, redaction, history } = body
+    const { action, sujet, redaction, recents } = body
 
     // === GÉNÉRER UN SUJET ===
     if (action === 'generer') {
       const formatKey = pickRandomFormat()
       const config = FORMATS[formatKey]
 
-      const historyContext = buildHistoryContextRedaction(history)
-      const systemInstruction = BASE_REDACTION + '\n\n' + config.system + (historyContext ? '\n\n' + historyContext : '')
+      // Sujets déjà faits, entraînements ET examens blancs. Si la lecture échoue, on tire au sort sans eux.
+      const { data: passes } = await acces.supabase.from('historique').select('type, label').eq('user_id', acces.user.id).in('type', ['Rédaction', 'Examen']).order('created_at', { ascending: false }).limit(100)
+      const themesRecents = Array.isArray(recents) ? recents.filter(id => THEMES_REDACTION.some(t => t.id === id)).slice(0, 10) : []
+      const choix = choisirTheme(titresRedaction(passes), themesRecents)
+
+      const systemInstruction = BASE_REDACTION + '\n\n' + config.system + '\n\n' + consigneTheme(choix)
       const userPrompt = config.prompt + '\n\n' + FORMAT_SORTIE_REDACTION
 
       const text = await callClaude(systemInstruction, userPrompt, { temperature: 0.9, maxTokens: 8000 })
@@ -67,7 +72,7 @@ export async function POST(request) {
 
       const sujetData = {
         type: formatKey === 'dissertatif' ? 'dissertation' : 'questions',
-        titre: raw.theme || 'Sujet de rédaction',
+        titre: raw.theme || choix.theme.nom,
         source: 'original',
         annee: null,
         texte: raw.texte || '',
@@ -77,7 +82,7 @@ export async function POST(request) {
         _source_fictive: raw.source_fictive
       }
 
-      return NextResponse.json({ sujet: sujetData })
+      return NextResponse.json({ sujet: sujetData, theme_id: choix.theme.id })
     }
 
     // === CORRIGER UNE RÉDACTION ===

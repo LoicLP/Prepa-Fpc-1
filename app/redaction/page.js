@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { entetesAuth } from '../../lib/entetes-auth'
+import { lireThemesRecents, noterTheme } from '../../lib/themes-recents'
 import { LayoutDashboard, ChartNoAxesColumn, History, CircleUserRound, BadgeCheck, LogOut, Stethoscope, Timer, PenLine, Sparkles, ClipboardCheck } from 'lucide-react'
 
 const sidebarItems = [
@@ -128,7 +129,7 @@ export default function RedactionPage() {
       const skipPopup = session.user.user_metadata?.redaction_skip_info === true || localStorage.getItem('redaction_skip_info') === 'true'
       if (skipPopup) {
         // Garde anti double-lancement (StrictMode monte deux fois en dev)
-        if (!genStartedRef.current) { genStartedRef.current = true; genererSujet(session.user) }
+        if (!genStartedRef.current) { genStartedRef.current = true; genererSujet() }
       } else {
         setShowInfoPopup(true)
         setStep(null)
@@ -191,22 +192,17 @@ export default function RedactionPage() {
     genererSujet()
   }
 
-  // currentUser en paramètre : au premier chargement (skip popup), le state `user` n'est pas encore rempli
-  async function genererSujet(currentUser = user) {
+  async function genererSujet() {
     setError('')
     setLoadingProgress(0)
     setStep('loading')
 
     try {
       const startTime = Date.now()
-      // Récupérer les thèmes déjà travaillés pour varier
-      const { data: pastSessions } = await supabase.from('historique').select('label').eq('user_id', currentUser.id).eq('type', 'Rédaction').order('created_at', { ascending: false }).limit(20)
-      const history = pastSessions?.map(s => ({ theme: s.label })) || []
-
       const res = await fetch('/api/redaction', {
         method: 'POST',
         headers: await entetesAuth({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ action: 'generer', history })
+        body: JSON.stringify({ action: 'generer', recents: lireThemesRecents() })
       })
       const data = await res.json()
       // Session expirée → reconnexion ; essai terminé (contrôlé par le serveur) → écran dédié
@@ -216,6 +212,7 @@ export default function RedactionPage() {
       const elapsed = Date.now() - startTime
       if (elapsed < 20000) await new Promise(r => setTimeout(r, 20000 - elapsed))
       setSujet(data.sujet)
+      noterTheme(data.theme_id)
       setRedaction('')
       setTimeLeft(30 * 60)
       setStep('epreuve')

@@ -38,6 +38,7 @@ All pages are client components (`'use client'`) using plain `.js` files in the 
 - `app/(public)/blog/page.js` and `app/(public)/blog/[slug]/page.js` — Blog with articles stored in Supabase `articles` table. Server components (contrairement au reste du site) : le texte doit être dans le HTML envoyé, pour Google et les IA. Les parties liées au visiteur (vues, votes, pagination) sont dans `[slug]/interactions.js` et `liste.js`.
 - `app/(public)/blog/couverture.js` — Image de couverture d'un article via `next/image` (taille adaptée, WebP), avec repli sur le fichier d'origine
 - `vercel.json` — Fonctions exécutées à Francfort (`fra1`), à côté de la base Supabase
+- `lib/prompts/themes-redaction.js` — Les 20 thèmes de rédaction et le tirage au sort fait par le serveur (un thème vu ne revient qu'après tous les autres, examens blancs compris)
 - `lib/articles.js` — Lecture des articles côté serveur, sans cache (blog et `app/sitemap.js`)
 - `app/auth/page.js` — Auth page (login/signup)
 - `app/login/page.js` and `app/signup/page.js` — Redirect to `/auth`

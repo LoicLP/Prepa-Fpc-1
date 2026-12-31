@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { entetesAuth } from '../../lib/entetes-auth'
+import { lireThemesRecents, noterTheme } from '../../lib/themes-recents'
 import { LayoutDashboard, ChartNoAxesColumn, History, CircleUserRound, BadgeCheck, LogOut, Stethoscope, Timer, Ban, Sparkles, ClipboardCheck, PenLine, GraduationCap } from 'lucide-react'
 
 const sidebarItems = [
@@ -214,11 +215,7 @@ export default function ExamenPage() {
 
     try {
       const startTime = Date.now()
-      const [{ data: pastRedac }, { data: pastMaths }] = await Promise.all([
-        supabase.from('historique').select('label').eq('user_id', currentUser.id).eq('type', 'Rédaction').order('created_at', { ascending: false }).limit(20),
-        supabase.from('historique').select('label, note, note_max').eq('user_id', currentUser.id).eq('type', 'Maths').order('created_at', { ascending: false }).limit(20)
-      ])
-      const historyRedac = pastRedac?.map(s => ({ theme: s.label })) || []
+      const { data: pastMaths } = await supabase.from('historique').select('label, note, note_max').eq('user_id', currentUser.id).eq('type', 'Maths').order('created_at', { ascending: false }).limit(20)
       const historyMaths = pastMaths?.map(s => ({ famille: s.label, score: s.note })) || []
       // Sous-types et contextes des 3 derniers sujets de maths : le serveur les évite pour varier
       let recentBriefs = []
@@ -233,7 +230,7 @@ export default function ExamenPage() {
         fetch('/api/redaction', {
           method: 'POST',
           headers: await entetesAuth({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ action: 'generer', history: historyRedac })
+          body: JSON.stringify({ action: 'generer', recents: lireThemesRecents() })
         })
       ])
       const [dataMaths, dataRedaction] = await Promise.all([resMaths.json(), resRedaction.json()])
@@ -247,6 +244,7 @@ export default function ExamenPage() {
       if (dataMaths.brief) { try { localStorage.setItem('maths_recent_briefs', JSON.stringify([...recentBriefs.slice(-2), dataMaths.brief])) } catch {} }
       setSujetMaths(dataMaths.sujet)
       setSujetRedaction(dataRedaction.sujet)
+      noterTheme(dataRedaction.theme_id)
       setReponses({})
       setRedaction('')
       setTimeLeft(30 * 60)
